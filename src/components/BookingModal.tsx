@@ -1,16 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, CheckCircle2, Calendar, Users, MapPin, Mail, Phone, User, Globe } from "lucide-react";
-import { featuredSafaris } from "../data/siteContent";
+import {
+  X,
+  CheckCircle2,
+  Calendar,
+  Users,
+  MapPin,
+  Mail,
+  Phone,
+  User,
+  Globe,
+  Layers,
+} from "lucide-react";
+import { featuredSafaris, vespersServices } from "../data/siteContent";
 
 interface BookingModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedSafariTitle?: string;
+  bundledServices?: string[];
 }
 
-export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingModalProps) {
-  const [safariTitle, setSafariTitle] = useState(selectedSafariTitle || featuredSafaris[0]?.title || "The Mara, Uncovered");
+export function BookingModal({
+  isOpen,
+  onClose,
+  selectedSafariTitle,
+  bundledServices = [],
+}: BookingModalProps) {
+  const [safariTitle, setSafariTitle] = useState(
+    selectedSafariTitle || featuredSafaris[0]?.title || "The Mara, Uncovered"
+  );
   const [formData, setFormData] = useState({
     customerName: "",
     email: "",
@@ -24,12 +43,15 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
   const [successReference, setSuccessReference] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Sync when selectedSafariTitle prop changes
-  if (selectedSafariTitle && selectedSafariTitle !== safariTitle && !successReference && !isSubmitting) {
-    setSafariTitle(selectedSafariTitle);
-  }
+  useEffect(() => {
+    if (selectedSafariTitle && isOpen) {
+      setSafariTitle(selectedSafariTitle);
+    }
+  }, [selectedSafariTitle, isOpen]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
@@ -43,9 +65,10 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
     const refCode = `VES-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, "0")}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
     try {
-      // Find package ID if matches backend
       const safariIndex = featuredSafaris.findIndex((s) => s.title === safariTitle);
       const packageId = safariIndex >= 0 ? safariIndex + 1 : 1;
+      const bundleSuffix =
+        bundledServices.length > 0 ? ` | Bundled Services: ${bundledServices.join(", ")}` : "";
 
       const payload = {
         package: packageId,
@@ -55,7 +78,7 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
         nationality: formData.nationality,
         travelers: Number(formData.travelers),
         travel_date: formData.travelDate || new Date().toISOString().split("T")[0],
-        special_requests: `[Safari: ${safariTitle}] ${formData.specialRequests}`,
+        special_requests: `[Selection: ${safariTitle}${bundleSuffix}] ${formData.specialRequests}`,
       };
 
       const response = await fetch(`${apiBaseUrl}/bookings/`, {
@@ -68,16 +91,24 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
         const data = await response.json();
         setSuccessReference(data.booking_reference || refCode);
       } else {
-        // Graceful fallback for offline development
         const offlineBookings = JSON.parse(localStorage.getItem("vespers_inquiries") || "[]");
-        offlineBookings.push({ ...payload, booking_reference: refCode, created_at: new Date().toISOString() });
+        offlineBookings.push({
+          ...payload,
+          booking_reference: refCode,
+          created_at: new Date().toISOString(),
+        });
         localStorage.setItem("vespers_inquiries", JSON.stringify(offlineBookings));
         setSuccessReference(refCode);
       }
     } catch {
-      // In case server is unreachable, store locally
       const offlineBookings = JSON.parse(localStorage.getItem("vespers_inquiries") || "[]");
-      offlineBookings.push({ ...formData, safariTitle, booking_reference: refCode, created_at: new Date().toISOString() });
+      offlineBookings.push({
+        ...formData,
+        safariTitle,
+        bundledServices,
+        booking_reference: refCode,
+        created_at: new Date().toISOString(),
+      });
       localStorage.setItem("vespers_inquiries", JSON.stringify(offlineBookings));
       setSuccessReference(refCode);
     } finally {
@@ -89,6 +120,19 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
     setSuccessReference(null);
     setErrorMsg(null);
     onClose();
+  };
+
+  const getNotesPlaceholder = () => {
+    if (safariTitle.includes("Car Rental")) {
+      return "Preferred vehicle (4x4 Land Cruiser / Prado / Van), self-drive or chauffeur, pickup city & return date...";
+    }
+    if (safariTitle.includes("Flight")) {
+      return "Departure airport (JKIA / Wilson), destination airstrip, preferred dates & passenger names...";
+    }
+    if (safariTitle.includes("Hiking")) {
+      return "Preferred peak or trail (Mt. Kenya, Kilimanjaro, Longonot), fitness level & gear requirements...";
+    }
+    return "Special milestones, lodge preferences, budget range, dietary notes, balloon safaris...";
   };
 
   return (
@@ -111,31 +155,53 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
               <div className="modal-success">
                 <CheckCircle2 size={56} className="modal-success__icon" />
                 <p className="eyebrow eyebrow--orange">INQUIRY RECEIVED</p>
-                <h2>Your journey<br /><em>begins now.</em></h2>
+                <h2>
+                  Your journey<br />
+                  <em>begins now.</em>
+                </h2>
                 <p className="modal-success__copy">
-                  Thank you for entrusting Vespers with your African journey. Our safari specialist will reach out within 24 hours to craft your bespoke itinerary.
+                  Thank you for entrusting Vespers with your African journey. Our specialist will reach out within 24 hours with a tailored plan.
                 </p>
                 <div className="modal-success__ref">
                   <span>BOOKING REFERENCE</span>
                   <strong>{successReference}</strong>
                 </div>
                 <button className="button button--orange" onClick={handleReset}>
-                  Close & Explore
+                  Close &amp; Explore
                 </button>
               </div>
             ) : (
               <div>
-                <p className="eyebrow eyebrow--orange">BESPOKE SAFARI INQUIRY</p>
-                <h2>Plan your<br /><em>African Escape.</em></h2>
+                <p className="eyebrow eyebrow--orange">BESPOKE TRAVEL INQUIRY</p>
+                <h2>
+                  Plan your<br />
+                  <em>African Escape.</em>
+                </h2>
                 <p className="modal-subtitle">
-                  Tell us your dreams of discovery. We tailor each itinerary to your pace, preferences, and desires.
+                  Tell us what you are dreaming of—safaris, hikes, 4x4 rentals, or bush flights—and we will tailor every detail.
                 </p>
+
+                {bundledServices.length > 0 && (
+                  <div className="modal-bundle-box">
+                    <div className="modal-bundle-box__header">
+                      <Layers size={14} />
+                      <span>COMBINED TRIP STACK ({bundledServices.length})</span>
+                    </div>
+                    <div className="modal-bundle-chips">
+                      {bundledServices.map((item) => (
+                        <span key={item} className="modal-bundle-chip">
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {errorMsg && <div className="modal-error">{errorMsg}</div>}
 
                 <form onSubmit={handleSubmit} className="modal-form">
                   <div className="form-group">
-                    <label htmlFor="safariTitle">Select Desired Journey</label>
+                    <label htmlFor="safariTitle">Select Journey or Service</label>
                     <div className="input-wrap">
                       <MapPin size={16} className="input-icon" />
                       <select
@@ -145,12 +211,24 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
                         onChange={(e) => setSafariTitle(e.target.value)}
                         required
                       >
-                        {featuredSafaris.map((s) => (
-                          <option key={s.title} value={s.title}>
-                            {s.title} ({s.region})
-                          </option>
-                        ))}
-                        <option value="Custom African Itinerary">Custom African Itinerary</option>
+                        <optgroup label="Featured Safari Journeys">
+                          {featuredSafaris.map((s) => (
+                            <option key={s.title} value={s.title}>
+                              {s.title} ({s.region})
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Vespers Services & Rentals">
+                          {vespersServices.map((service) => (
+                            <option key={service.id} value={service.title}>
+                              {service.title} — {service.startingPrice}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Bespoke & Combined">
+                          <option value="Custom African Itinerary">Custom African Itinerary</option>
+                          <option value="Custom Combined Itinerary">Custom Combined Itinerary</option>
+                        </optgroup>
                       </select>
                     </div>
                   </div>
@@ -261,7 +339,7 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
                       id="specialRequests"
                       name="specialRequests"
                       rows={3}
-                      placeholder="Special milestones, lodge preferences, dietary notes, balloon safaris..."
+                      placeholder={getNotesPlaceholder()}
                       value={formData.specialRequests}
                       onChange={handleChange}
                     />
@@ -269,7 +347,7 @@ export function BookingModal({ isOpen, onClose, selectedSafariTitle }: BookingMo
 
                   <div className="modal-actions">
                     <button type="submit" className="button button--orange" disabled={isSubmitting}>
-                      {isSubmitting ? "Submitting Inquiry..." : "Submit Safari Inquiry"}
+                      {isSubmitting ? "Submitting Inquiry..." : "Submit Inquiry"}
                     </button>
                     <button type="button" className="button button--outline" onClick={onClose}>
                       Cancel

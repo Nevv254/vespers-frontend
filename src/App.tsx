@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Route, Routes, useLocation, Link } from "react-router-dom";
 import { motion, type Variants } from "framer-motion";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { destinations, featuredSafaris } from "./data/siteContent";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
 import { BookingModal } from "./components/BookingModal";
+import { ServicesSpotlight } from "./components/ServicesSpotlight";
+import { ServicesPage } from "./pages/ServicesPage";
 
 const getFadeUp = (delay = 0): Variants => ({
   hidden: { opacity: 0, y: 28 },
@@ -32,6 +35,7 @@ function Hero({ onOpenBooking }: { onOpenBooking: () => void }) {
         </motion.p>
         <motion.div className="hero__actions" initial="hidden" animate="visible" variants={getFadeUp(0.36)}>
           <a className="button button--orange" href="#safaris">Explore our safaris <ArrowRight size={16} /></a>
+          <Link className="button button--text-light" to="/services">Explore all services</Link>
           <button type="button" className="button button--text-light" onClick={onOpenBooking}>Plan bespoke safari</button>
         </motion.div>
       </div>
@@ -186,12 +190,40 @@ function CtaSection({ onOpenBooking }: { onOpenBooking: () => void }) {
   );
 }
 
+function HomePage({ onOpenBooking }: { onOpenBooking: (safariTitle?: string) => void }) {
+  return (
+    <>
+      <Hero onOpenBooking={() => onOpenBooking("Custom African Itinerary")} />
+      <Intro />
+      <SafariSection onSelectSafari={(title) => onOpenBooking(title)} />
+      <ServicesSpotlight />
+      <DestinationSection onSelectDestination={(name) => onOpenBooking(`${name} Safari`)} />
+      <ExperienceSection onOpenBooking={() => onOpenBooking("Custom Private Safaris")} />
+      <CtaSection onOpenBooking={() => onOpenBooking()} />
+    </>
+  );
+}
+
 export default function App() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [selectedSafari, setSelectedSafari] = useState<string>("The Mara, Uncovered");
+  const [bundledServices, setBundledServices] = useState<string[]>([]);
+  const location = useLocation();
 
-  const handleOpenBooking = (safariTitle?: string) => {
+  useEffect(() => {
+    if (location.pathname === "/" && location.hash) {
+      const id = location.hash.replace("#", "");
+      const timer = setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [location.pathname, location.hash]);
+
+  const handleOpenBooking = (safariTitle?: string, bundle?: string[]) => {
     if (safariTitle) setSelectedSafari(safariTitle);
+    setBundledServices(bundle || []);
     setIsBookingOpen(true);
   };
 
@@ -199,18 +231,18 @@ export default function App() {
     <>
       <Navbar onOpenBooking={() => handleOpenBooking()} />
       <main>
-        <Hero onOpenBooking={() => handleOpenBooking("Custom African Itinerary")} />
-        <Intro />
-        <SafariSection onSelectSafari={(title) => handleOpenBooking(title)} />
-        <DestinationSection onSelectDestination={(name) => handleOpenBooking(`${name} Safari`)} />
-        <ExperienceSection onOpenBooking={() => handleOpenBooking("Bespoke Safari Experience")} />
-        <CtaSection onOpenBooking={() => handleOpenBooking()} />
+        <Routes>
+          <Route path="/" element={<HomePage onOpenBooking={handleOpenBooking} />} />
+          <Route path="/services" element={<ServicesPage onOpenBooking={handleOpenBooking} />} />
+          <Route path="*" element={<HomePage onOpenBooking={handleOpenBooking} />} />
+        </Routes>
       </main>
       <Footer />
       <BookingModal
         isOpen={isBookingOpen}
         onClose={() => setIsBookingOpen(false)}
         selectedSafariTitle={selectedSafari}
+        bundledServices={bundledServices}
       />
     </>
   );

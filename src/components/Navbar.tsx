@@ -1,13 +1,21 @@
 import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 
-const links = [
-  { label: "Home", href: "#home" },
-  { label: "Safaris", href: "#safaris" },
-  { label: "Destinations", href: "#destinations" },
-  { label: "Experiences", href: "#experiences" },
-  { label: "Our story", href: "#story" },
+interface NavItem {
+  label: string;
+  to: string;
+  sectionId?: string;
+}
+
+const links: NavItem[] = [
+  { label: "Home", to: "/", sectionId: "home" },
+  { label: "Services", to: "/services" },
+  { label: "Safaris", to: "/#safaris", sectionId: "safaris" },
+  { label: "Destinations", to: "/#destinations", sectionId: "destinations" },
+  { label: "Experiences", to: "/#experiences", sectionId: "experiences" },
+  { label: "Our story", to: "/#story", sectionId: "story" },
 ];
 
 interface NavbarProps {
@@ -17,6 +25,8 @@ interface NavbarProps {
 export function Navbar({ onOpenBooking }: NavbarProps) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 40);
@@ -25,42 +35,124 @@ export function Navbar({ onOpenBooking }: NavbarProps) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const handleNavClick = (item: NavItem) => {
+    setOpen(false);
+    if (!item.sectionId) {
+      navigate(item.to);
+      return;
+    }
+
+    if (location.pathname === "/") {
+      const target = document.getElementById(item.sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } else {
+      navigate(item.to);
+    }
+  };
+
   return (
     <header className={`site-header ${scrolled ? "site-header--scrolled" : ""}`}>
       <div className="site-header__inner page-shell">
-        <a className="brand" href="#home" aria-label="Vespers home">
-          <img src="/logo/vespers-logo.svg" alt="Vespers" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+        <Link className="brand" to="/" aria-label="Vespers home" onClick={() => setOpen(false)}>
+          <img
+            src="/logo/vespers-logo.svg"
+            alt="Vespers"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
           <span className="brand__fallback">VESPERS</span>
-        </a>
+        </Link>
+
         <nav className="desktop-nav" aria-label="Main navigation">
-          {links.map((link) => <a key={link.label} href={link.href}>{link.label}</a>)}
+          {links.map((link) => {
+            const isActive =
+              link.to === "/services"
+                ? location.pathname === "/services"
+                : link.label === "Home" && location.pathname === "/" && !location.hash;
+
+            return link.sectionId ? (
+              <button
+                key={link.label}
+                type="button"
+                className={`desktop-nav__link ${isActive ? "desktop-nav__link--active" : ""}`}
+                onClick={() => handleNavClick(link)}
+              >
+                {link.label}
+              </button>
+            ) : (
+              <Link
+                key={link.label}
+                to={link.to}
+                className={`desktop-nav__link ${isActive ? "desktop-nav__link--active" : ""}`}
+                onClick={() => setOpen(false)}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
+
         <button
           type="button"
           className="header-cta"
           onClick={() => {
             if (onOpenBooking) onOpenBooking();
-            else window.location.hash = "contact";
+            else navigate("/#contact");
           }}
         >
           Plan your safari <ArrowUpRight size={15} />
         </button>
-        <button className="menu-toggle" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen(!open)}>
+
+        <button
+          className="menu-toggle"
+          aria-label={open ? "Close menu" : "Open menu"}
+          onClick={() => setOpen(!open)}
+        >
           {open ? <X /> : <Menu />}
         </button>
       </div>
+
       <AnimatePresence>
         {open && (
-          <motion.nav className="mobile-nav" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} aria-label="Mobile navigation">
-            {links.map((link) => <a key={link.label} href={link.href} onClick={() => setOpen(false)}>{link.label}</a>)}
+          <motion.nav
+            className="mobile-nav"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            aria-label="Mobile navigation"
+          >
+            {links.map((link) =>
+              link.sectionId ? (
+                <button
+                  key={link.label}
+                  type="button"
+                  className="mobile-nav__btn"
+                  onClick={() => handleNavClick(link)}
+                >
+                  {link.label}
+                </button>
+              ) : (
+                <Link
+                  key={link.label}
+                  to={link.to}
+                  onClick={() => setOpen(false)}
+                >
+                  {link.label}
+                </Link>
+              )
+            )}
             <button
               type="button"
-              className="text-link"
-              style={{ padding: "14px 0", color: "#f7f3eb", borderBottom: "1px solid rgba(255,255,255,0.15)", background: "transparent", borderTop: "none", borderLeft: "none", borderRight: "none", cursor: "pointer", justifyContent: "space-between" }}
+              className="mobile-nav__cta"
               onClick={() => {
                 setOpen(false);
                 if (onOpenBooking) onOpenBooking();
-                else window.location.hash = "contact";
+                else navigate("/#contact");
               }}
             >
               Plan your safari <ArrowUpRight size={15} />
