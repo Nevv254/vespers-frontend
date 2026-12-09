@@ -57,10 +57,10 @@ export function Navbar({ onOpenBooking }: NavbarProps) {
   return (
     <header className={`site-header ${scrolled ? "site-header--scrolled" : ""}`}>
       <div className="site-header__inner page-shell">
-        <Link className="brand" to="/" aria-label="Vespers home" onClick={() => setOpen(false)}>
+        <Link className="brand" to="/" aria-label="Vespers Safaris Kenya home" onClick={() => setOpen(false)}>
           <img
-            src="/logo/vespers-logo.svg"
-            alt="Vespers"
+            src="/logo/vespers-logo-dark.png"
+            alt="Vespers Safaris Kenya"
             onError={(event) => {
               event.currentTarget.style.display = "none";
             }}

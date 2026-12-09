@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import { Route, Routes, useLocation, Link } from "react-router-dom";
 import { motion, type Variants } from "framer-motion";
 import { ArrowDown, ArrowRight } from "lucide-react";
-import { destinations, featuredSafaris } from "./data/siteContent";
+import {
+  destinations,
+  featuredSafaris,
+  safariPackages,
+  type SafariPackage,
+} from "./data/siteContent";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
 import { BookingModal } from "./components/BookingModal";
 import { ServicesSpotlight } from "./components/ServicesSpotlight";
+import { MostRequestedPackages } from "./components/MostRequestedPackages";
+import { PackageDetailModal } from "./components/PackageDetailModal";
 import { ServicesPage } from "./pages/ServicesPage";
 
 const getFadeUp = (delay = 0): Variants => ({
@@ -35,7 +42,7 @@ function Hero({ onOpenBooking }: { onOpenBooking: () => void }) {
         </motion.p>
         <motion.div className="hero__actions" initial="hidden" animate="visible" variants={getFadeUp(0.36)}>
           <a className="button button--orange" href="#safaris">Explore our safaris <ArrowRight size={16} /></a>
-          <Link className="button button--text-light" to="/services">Explore all services</Link>
+          <Link className="button button--outline-light" to="/services">Explore all services</Link>
           <button type="button" className="button button--text-light" onClick={onOpenBooking}>Plan bespoke safari</button>
         </motion.div>
       </div>
@@ -67,40 +74,72 @@ function Intro() {
   );
 }
 
-function SafariSection({ onSelectSafari }: { onSelectSafari: (title: string) => void }) {
+function SafariSection({
+  onSelectSafari,
+  onSelectPackage,
+}: {
+  onSelectSafari: (title: string) => void;
+  onSelectPackage: (pkg: SafariPackage) => void;
+}) {
+  const handleFeaturedClick = (id?: string, title?: string) => {
+    const matched = safariPackages.find((p) => p.id === id);
+    if (matched) {
+      onSelectPackage(matched);
+    } else if (title) {
+      onSelectSafari(title);
+    }
+  };
+
   return (
     <section className="safaris section-pad" id="safaris">
       <div className="page-shell">
         <div className="section-heading">
           <div><p className="eyebrow eyebrow--orange">FIND YOUR JOURNEY</p><h2>Journeys worth<br /><em>remembering.</em></h2></div>
-          <p className="section-heading__aside">Every journey is an invitation to experience Africa differently. Find the escape that speaks to you.</p>
+          <p className="section-heading__aside">Every journey is an invitation to experience Africa differently. Click any safari below to view its itinerary &amp; lodge price breakdown.</p>
         </div>
         <div className="safari-grid">
-          {featuredSafaris.map((safari, index) => (
-            <motion.article className={`safari-card safari-card--${index + 1}`} key={safari.title} initial={{ opacity: 0, y: 35 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.15 }} transition={{ duration: 0.7, delay: index * 0.12 }}>
-              <div
-                className="safari-card__image-wrap"
-                style={{ cursor: "pointer" }}
-                onClick={() => onSelectSafari(safari.title)}
+          {featuredSafaris.map((safari, index) => {
+            const matchedPkg = safariPackages.find((p) => p.id === safari.id);
+            return (
+              <motion.article
+                className={`safari-card safari-card--${index + 1}`}
+                key={safari.title}
+                initial={{ opacity: 0, y: 35 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.7, delay: index * 0.12 }}
               >
-                <img src={safari.image} alt={safari.imageAlt} />
-                <span className="safari-card__number">0{index + 1}</span>
-                <span className="safari-card__arrow"><ArrowRight size={19} /></span>
-              </div>
-              <div className="safari-card__meta"><span>{safari.region}</span><span>{safari.duration}</span></div>
-              <h3>{safari.title}</h3>
-              <p>{safari.description}</p>
-              <button
-                type="button"
-                className="text-link"
-                style={{ background: "transparent", borderTop: "none", borderLeft: "none", borderRight: "none", cursor: "pointer" }}
-                onClick={() => onSelectSafari(safari.title)}
-              >
-                Inquire about journey <ArrowRight size={15} />
-              </button>
-            </motion.article>
-          ))}
+                <div
+                  className="safari-card__image-wrap"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => handleFeaturedClick(safari.id, safari.title)}
+                >
+                  <img src={safari.image} alt={safari.imageAlt} />
+                  <span className="safari-card__number">0{index + 1}</span>
+                  {matchedPkg && (
+                    <span className="safari-card__price-tag">{matchedPkg.headlinePrice}</span>
+                  )}
+                  <span className="safari-card__arrow"><ArrowRight size={19} /></span>
+                </div>
+                <div className="safari-card__meta"><span>{safari.region}</span><span>{safari.duration}</span></div>
+                <h3>{safari.title}</h3>
+                <p>{safari.description}</p>
+                <button
+                  type="button"
+                  className="text-link"
+                  style={{ background: "transparent", borderTop: "none", borderLeft: "none", borderRight: "none", cursor: "pointer" }}
+                  onClick={() => handleFeaturedClick(safari.id, safari.title)}
+                >
+                  View itinerary &amp; pricing <ArrowRight size={15} />
+                </button>
+              </motion.article>
+            );
+          })}
         </div>
+
+        {/* Most Requested Curated Packages with Price Breakdowns */}
+        <MostRequestedPackages onSelectPackage={onSelectPackage} />
+
         <div className="center-action">
           <button
             type="button"
@@ -115,7 +154,22 @@ function SafariSection({ onSelectSafari }: { onSelectSafari: (title: string) => 
   );
 }
 
-function DestinationSection({ onSelectDestination }: { onSelectDestination: (name: string) => void }) {
+function DestinationSection({
+  onSelectDestination,
+  onSelectPackage,
+}: {
+  onSelectDestination: (name: string) => void;
+  onSelectPackage: (pkg: SafariPackage) => void;
+}) {
+  const handleDestClick = (packageId: string, name: string) => {
+    const matched = safariPackages.find((p) => p.id === packageId);
+    if (matched) {
+      onSelectPackage(matched);
+    } else {
+      onSelectDestination(name);
+    }
+  };
+
   return (
     <section className="destinations section-pad" id="destinations">
       <div className="page-shell">
@@ -129,7 +183,7 @@ function DestinationSection({ onSelectDestination }: { onSelectDestination: (nam
               className={`destination-card destination-card--${index + 1}`}
               key={destination.name}
               style={{ cursor: "pointer" }}
-              onClick={() => onSelectDestination(destination.name)}
+              onClick={() => handleDestClick(destination.packageId, destination.name)}
               initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -137,7 +191,14 @@ function DestinationSection({ onSelectDestination }: { onSelectDestination: (nam
             >
               <img src={destination.image} alt={destination.name} />
               <span className="destination-card__count">0{index + 1}</span>
-              <div><p>{destination.country}</p><h3>{destination.name}</h3><span className="destination-card__link">Discover destination <ArrowRight size={14} /></span></div>
+              <div>
+                <p>{destination.country}</p>
+                <h3>{destination.name}</h3>
+                <span className="destination-card__tagline">{destination.tagline}</span>
+                <span className="destination-card__link">
+                  View sample itinerary <ArrowRight size={14} />
+                </span>
+              </div>
             </motion.div>
           ))}
         </div>
@@ -190,14 +251,26 @@ function CtaSection({ onOpenBooking }: { onOpenBooking: () => void }) {
   );
 }
 
-function HomePage({ onOpenBooking }: { onOpenBooking: (safariTitle?: string) => void }) {
+function HomePage({
+  onOpenBooking,
+  onSelectPackage,
+}: {
+  onOpenBooking: (safariTitle?: string) => void;
+  onSelectPackage: (pkg: SafariPackage) => void;
+}) {
   return (
     <>
       <Hero onOpenBooking={() => onOpenBooking("Custom African Itinerary")} />
       <Intro />
-      <SafariSection onSelectSafari={(title) => onOpenBooking(title)} />
+      <SafariSection
+        onSelectSafari={(title) => onOpenBooking(title)}
+        onSelectPackage={onSelectPackage}
+      />
       <ServicesSpotlight />
-      <DestinationSection onSelectDestination={(name) => onOpenBooking(`${name} Safari`)} />
+      <DestinationSection
+        onSelectDestination={(name) => onOpenBooking(`${name} Safari`)}
+        onSelectPackage={onSelectPackage}
+      />
       <ExperienceSection onOpenBooking={() => onOpenBooking("Custom Private Safaris")} />
       <CtaSection onOpenBooking={() => onOpenBooking()} />
     </>
@@ -207,7 +280,9 @@ function HomePage({ onOpenBooking }: { onOpenBooking: (safariTitle?: string) => 
 export default function App() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [selectedSafari, setSelectedSafari] = useState<string>("The Mara, Uncovered");
+  const [selectedTierInfo, setSelectedTierInfo] = useState<string | undefined>(undefined);
   const [bundledServices, setBundledServices] = useState<string[]>([]);
+  const [activePackage, setActivePackage] = useState<SafariPackage | null>(null);
   const location = useLocation();
 
   useEffect(() => {
@@ -221,8 +296,13 @@ export default function App() {
     }
   }, [location.pathname, location.hash]);
 
-  const handleOpenBooking = (safariTitle?: string, bundle?: string[]) => {
+  const handleOpenBooking = (
+    safariTitle?: string,
+    bundle?: string[],
+    tierInfo?: string
+  ) => {
     if (safariTitle) setSelectedSafari(safariTitle);
+    setSelectedTierInfo(tierInfo);
     setBundledServices(bundle || []);
     setIsBookingOpen(true);
   };
@@ -232,16 +312,49 @@ export default function App() {
       <Navbar onOpenBooking={() => handleOpenBooking()} />
       <main>
         <Routes>
-          <Route path="/" element={<HomePage onOpenBooking={handleOpenBooking} />} />
-          <Route path="/services" element={<ServicesPage onOpenBooking={handleOpenBooking} />} />
-          <Route path="*" element={<HomePage onOpenBooking={handleOpenBooking} />} />
+          <Route
+            path="/"
+            element={
+              <HomePage
+                onOpenBooking={handleOpenBooking}
+                onSelectPackage={(pkg) => setActivePackage(pkg)}
+              />
+            }
+          />
+          <Route
+            path="/services"
+            element={
+              <ServicesPage
+                onOpenBooking={handleOpenBooking}
+                onSelectPackage={(pkg) => setActivePackage(pkg)}
+              />
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <HomePage
+                onOpenBooking={handleOpenBooking}
+                onSelectPackage={(pkg) => setActivePackage(pkg)}
+              />
+            }
+          />
         </Routes>
       </main>
       <Footer />
+      <PackageDetailModal
+        pkg={activePackage}
+        onClose={() => setActivePackage(null)}
+        onBookPackage={(title, tierLabel) => {
+          setActivePackage(null);
+          handleOpenBooking(title, undefined, tierLabel);
+        }}
+      />
       <BookingModal
         isOpen={isBookingOpen}
         onClose={() => setIsBookingOpen(false)}
         selectedSafariTitle={selectedSafari}
+        selectedTierInfo={selectedTierInfo}
         bundledServices={bundledServices}
       />
     </>

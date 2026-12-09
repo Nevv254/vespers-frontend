@@ -11,13 +11,15 @@ import {
   User,
   Globe,
   Layers,
+  Receipt,
 } from "lucide-react";
-import { featuredSafaris, vespersServices } from "../data/siteContent";
+import { featuredSafaris, safariPackages, vespersServices } from "../data/siteContent";
 
 interface BookingModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedSafariTitle?: string;
+  selectedTierInfo?: string;
   bundledServices?: string[];
 }
 
@@ -25,6 +27,7 @@ export function BookingModal({
   isOpen,
   onClose,
   selectedSafariTitle,
+  selectedTierInfo,
   bundledServices = [],
 }: BookingModalProps) {
   const [safariTitle, setSafariTitle] = useState(
@@ -67,6 +70,7 @@ export function BookingModal({
     try {
       const safariIndex = featuredSafaris.findIndex((s) => s.title === safariTitle);
       const packageId = safariIndex >= 0 ? safariIndex + 1 : 1;
+      const tierSuffix = selectedTierInfo ? ` | Tier: ${selectedTierInfo}` : "";
       const bundleSuffix =
         bundledServices.length > 0 ? ` | Bundled Services: ${bundledServices.join(", ")}` : "";
 
@@ -78,7 +82,7 @@ export function BookingModal({
         nationality: formData.nationality,
         travelers: Number(formData.travelers),
         travel_date: formData.travelDate || new Date().toISOString().split("T")[0],
-        special_requests: `[Selection: ${safariTitle}${bundleSuffix}] ${formData.specialRequests}`,
+        special_requests: `[Selection: ${safariTitle}${tierSuffix}${bundleSuffix}] ${formData.specialRequests}`,
       };
 
       const response = await fetch(`${apiBaseUrl}/bookings/`, {
@@ -105,6 +109,7 @@ export function BookingModal({
       offlineBookings.push({
         ...formData,
         safariTitle,
+        selectedTierInfo,
         bundledServices,
         booking_reference: refCode,
         created_at: new Date().toISOString(),
@@ -129,11 +134,15 @@ export function BookingModal({
     if (safariTitle.includes("Flight")) {
       return "Departure airport (JKIA / Wilson), destination airstrip, preferred dates & passenger names...";
     }
-    if (safariTitle.includes("Hiking")) {
-      return "Preferred peak or trail (Mt. Kenya, Kilimanjaro, Longonot), fitness level & gear requirements...";
+    if (safariTitle.includes("Hiking") || safariTitle.includes("Mount Kenya")) {
+      return "Preferred peak or trail (Mt. Kenya Sirimon, Kilimanjaro, Longonot), fitness level & gear requirements...";
     }
-    return "Special milestones, lodge preferences, budget range, dietary notes, balloon safaris...";
+    return "Special milestones, resident vs non-resident status, lodge preference, dietary notes, balloon safaris...";
   };
+
+  const additionalPackages = safariPackages.filter(
+    (p) => !featuredSafaris.some((f) => f.title === p.title)
+  );
 
   return (
     <AnimatePresence>
@@ -153,14 +162,19 @@ export function BookingModal({
 
             {successReference ? (
               <div className="modal-success">
-                <CheckCircle2 size={56} className="modal-success__icon" />
+                <img
+                  src="/logo/vespers-logo-light.png"
+                  alt="Vespers Safaris Kenya"
+                  className="modal-brand-logo modal-brand-logo--center"
+                />
+                <CheckCircle2 size={50} className="modal-success__icon" />
                 <p className="eyebrow eyebrow--orange">INQUIRY RECEIVED</p>
                 <h2>
                   Your journey<br />
                   <em>begins now.</em>
                 </h2>
                 <p className="modal-success__copy">
-                  Thank you for entrusting Vespers with your African journey. Our specialist will reach out within 24 hours with a tailored plan.
+                  Thank you for entrusting Vespers with your African journey. Our specialist will reach out within 24 hours with a tailored plan and availability confirmation.
                 </p>
                 <div className="modal-success__ref">
                   <span>BOOKING REFERENCE</span>
@@ -172,6 +186,11 @@ export function BookingModal({
               </div>
             ) : (
               <div>
+                <img
+                  src="/logo/vespers-logo-light.png"
+                  alt="Vespers Safaris Kenya"
+                  className="modal-brand-logo"
+                />
                 <p className="eyebrow eyebrow--orange">BESPOKE TRAVEL INQUIRY</p>
                 <h2>
                   Plan your<br />
@@ -180,6 +199,18 @@ export function BookingModal({
                 <p className="modal-subtitle">
                   Tell us what you are dreaming of—safaris, hikes, 4x4 rentals, or bush flights—and we will tailor every detail.
                 </p>
+
+                {selectedTierInfo && (
+                  <div className="modal-bundle-box">
+                    <div className="modal-bundle-box__header">
+                      <Receipt size={14} />
+                      <span>SELECTED PACKAGE OPTION</span>
+                    </div>
+                    <div className="modal-bundle-chips">
+                      <span className="modal-bundle-chip">{selectedTierInfo}</span>
+                    </div>
+                  </div>
+                )}
 
                 {bundledServices.length > 0 && (
                   <div className="modal-bundle-box">
@@ -215,6 +246,13 @@ export function BookingModal({
                           {featuredSafaris.map((s) => (
                             <option key={s.title} value={s.title}>
                               {s.title} ({s.region})
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Most Requested Quoted Packages">
+                          {additionalPackages.map((pkg) => (
+                            <option key={pkg.id} value={pkg.title}>
+                              {pkg.title} ({pkg.headlinePrice})
                             </option>
                           ))}
                         </optgroup>
@@ -276,7 +314,7 @@ export function BookingModal({
                           id="phone"
                           type="tel"
                           name="phone"
-                          placeholder="+254 700 000000"
+                          placeholder="+254 723 851 297"
                           value={formData.phone}
                           onChange={handleChange}
                           required
@@ -309,7 +347,7 @@ export function BookingModal({
                           type="number"
                           name="travelers"
                           min="1"
-                          max="20"
+                          max="30"
                           value={formData.travelers}
                           onChange={handleChange}
                           required

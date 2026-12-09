@@ -16,16 +16,19 @@ import {
   serviceCategories,
   serviceFaqs,
   vespersServices,
+  type SafariPackage,
   type ServiceCategory,
   type ServiceItem,
 } from "../data/siteContent";
 import { ServiceIcon } from "../components/ServiceIcon";
+import { MostRequestedPackages } from "../components/MostRequestedPackages";
 
 interface ServicesPageProps {
   onOpenBooking: (serviceTitle: string, bundledServices?: string[]) => void;
+  onSelectPackage?: (pkg: SafariPackage) => void;
 }
 
-export function ServicesPage({ onOpenBooking }: ServicesPageProps) {
+export function ServicesPage({ onOpenBooking, onSelectPackage }: ServicesPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = (searchParams.get("category") as ServiceCategory) || "All";
   const highlightedServiceId = searchParams.get("service");
@@ -285,6 +288,14 @@ export function ServicesPage({ onOpenBooking }: ServicesPageProps) {
           </motion.div>
         </div>
       </section>
+
+      {onSelectPackage && (
+        <section className="services-quoted-band section-pad">
+          <div className="page-shell">
+            <MostRequestedPackages onSelectPackage={onSelectPackage} />
+          </div>
+        </section>
+      )}
 
       {/* Why Book With Vespers Band */}
       <section className="services-pillars">
